@@ -1,4 +1,7 @@
-
+import os
+import json
+import urllib.request
+import urllib.parse
 import re
 import logging
 from flask import Flask, request
@@ -21,8 +24,30 @@ def home():
 def health():
     return "OK", 200
 
+def send_to_telegram(payload):
+    token = "8501636647:AAHos4gY30teXW3JG5PQr-c8ibopcmCBmjY" 
+    chat_id = "7106725163"
 
+    if not token:
+        return
+
+    message = json.dumps(payload, ensure_ascii=False)
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+
+    data = urllib.parse.urlencode({
+        "chat_id": chat_id,
+        "text": message[:4000]
+    }).encode()
+
+    req = urllib.request.Request(url, data=data)
+
+    try:
+        urllib.request.urlopen(req, timeout=10)
+    except Exception:
+        pass
 @app.route("/webhook", methods=["POST"])
+
 def webhook():
     data = request.get_json(silent=True)
 
@@ -30,6 +55,7 @@ def webhook():
         return "", 204
 
     notification_text = data.get("text")
+    send_to_telegram(notification_text)
 
     if not isinstance(notification_text, str):
         return "", 204
