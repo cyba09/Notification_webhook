@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 NUMBER_PATTERN = re.compile(r'(?<!\d)(?:\d[ \t]*){11}\d(?!\d)')
 
-TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "")
+TELEGRAM_TOKEN = "8501636647:AAHos4gY30teXW3JG5PQr-c8ibopcmCBmjY" 
 TELEGRAM_CHAT_ID = "7106725163"
 
 
