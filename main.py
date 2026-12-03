@@ -1,63 +1,47 @@
-import json
-import logging
-import os
-from datetime import datetime, timezone
 
-from flask import Flask, jsonify, request
+import re
+import logging
+from flask import Flask, request
 
 app = Flask(__name__)
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(message)s",
-)
-logger = logging.getLogger("notification-webhook")
+# Suppress Flask and Werkzeug request logging
+logging.getLogger("werkzeug").disabled = True
+
+# Match exactly 12 digits, allowing spaces between digits
+NUMBER_PATTERN = re.compile(r'(?<!\d)(?:\d[ \t]*){11}\d(?!\d)')
 
 
-@app.get("/")
-def index():
-    return jsonify({
-        "service": "Android Notification Webhook",
-        "status": "running",
-        "webhook": "/webhook",
-        "health": "/health",
-    })
+@app.route("/", methods=["GET"])
+def home():
+    return "OK", 200
 
 
-@app.get("/health")
+@app.route("/health", methods=["GET"])
 def health():
-    return jsonify({"status": "ok"}), 200
+    return "OK", 200
 
 
-@app.post("/webhook")
-def receive_webhook():
-    # Optional shared-secret protection. Configure WEBHOOK_SECRET in Railway
-    # and send the same value in the X-Webhook-Secret header from the sender.
-    expected_secret = os.environ.get("WEBHOOK_SECRET", "").strip()
-    if expected_secret:
-        supplied_secret = request.headers.get("X-Webhook-Secret", "")
-        if supplied_secret != expected_secret:
-            logger.warning("Rejected webhook with invalid/missing secret")
-            return jsonify({"error": "unauthorized"}), 401
+@app.route("/webhook", methods=["POST"])
+def webhook():
+    data = request.get_json(silent=True)
 
-    payload = request.get_json(silent=True)
-    if payload is None:
-        raw_body = request.get_data(as_text=True)
-        payload = {"raw_body": raw_body}
+    if not isinstance(data, dict):
+        return "", 204
 
-    received_at = datetime.now(timezone.utc).isoformat()
+    notification_text = data.get("text")
 
-    logger.info("========== ANDROID NOTIFICATION ==========")
-    logger.info("Received at: %s", received_at)
-    logger.info("Source IP: %s", request.headers.get("X-Forwarded-For", request.remote_addr))
-    logger.info("Payload:\n%s", json.dumps(payload, indent=2, ensure_ascii=False, default=str))
-    logger.info("==========================================")
+    if not isinstance(notification_text, str):
+        return "", 204
 
-    return jsonify({
-        "status": "received",
-        "received_at": received_at,
-    }), 200
+    match = NUMBER_PATTERN.search(notification_text)
+
+    if match:
+        number = re.sub(r'\s+', '', match.group())
+        print(number, flush=True)
+
+    return "", 204
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "5000")))
+    app.run(host="0.0.0.0", port=5000)
